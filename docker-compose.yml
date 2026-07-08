@@ -1,6 +1,50 @@
-name : databases
+name : lms-microservices
 services:
+  # ============================================
+  # KAFKA (KRaft mode - sin Zookeeper)
+  # ============================================
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:9093,PLAINTEXT_HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  # Kafka UI (opcional - para visualizar topics y mensajes)
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    environment:
+      KAFKA_CLUSTERS_0_NAME: lms-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: 'true'
+    ports:
+      - "8090:8080"
+    depends_on:
+      - kafka
+    restart: unless-stopped
+
+  # ============================================
   # PostgreSQL para User Service
+  # ============================================
   postgres-user-dev:
     image: postgres:15-alpine
     container_name: postgres-user-dev
@@ -13,6 +57,7 @@ services:
       - "5434:5432"
     volumes:
       - postgres-user-dev-data:/var/lib/postgresql/data
+      - ./user-service/database:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d userdb"]
       interval: 10s
@@ -20,7 +65,9 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # PostgreSQL para Product Service
+  # ============================================
+  # PostgreSQL para Product Service (lab anterior)
+  # ============================================
   postgres-product-dev:
     image: postgres:15-alpine
     container_name: postgres-product-dev
@@ -40,7 +87,101 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # ============================================
+  # PostgreSQL para Course Service
+  # ============================================
+  postgres-course-dev:
+    image: postgres:15-alpine
+    container_name: postgres-course-dev
+    environment:
+      POSTGRES_DB: coursedb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-course-dev-data:/var/lib/postgresql/data
+      - ./course-service/database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d coursedb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================
+  # PostgreSQL para Enrollment Service
+  # ============================================
+  postgres-enrollment-dev:
+    image: postgres:15-alpine
+    container_name: postgres-enrollment-dev
+    environment:
+      POSTGRES_DB: enrollmentdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres-enrollment-dev-data:/var/lib/postgresql/data
+      - ./enrollment-service/database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d enrollmentdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================
+  # PostgreSQL para Payment Service
+  # ============================================
+  postgres-payment-dev:
+    image: postgres:15-alpine
+    container_name: postgres-payment-dev
+    environment:
+      POSTGRES_DB: paymentdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    ports:
+      - "5437:5432"
+    volumes:
+      - postgres-payment-dev-data:/var/lib/postgresql/data
+      - ./payment-service/database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d paymentdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================
+  # PostgreSQL para Notification Service
+  # ============================================
+  postgres-notification-dev:
+    image: postgres:15-alpine
+    container_name: postgres-notification-dev
+    environment:
+      POSTGRES_DB: notificationdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    ports:
+      - "5438:5432"
+    volumes:
+      - postgres-notification-dev-data:/var/lib/postgresql/data
+      - ./notification-service/database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notificationdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================
   # pgAdmin (Opcional - para visualizar DBs)
+  # ============================================
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: pgadmin
@@ -55,12 +196,24 @@ services:
     depends_on:
       - postgres-user-dev
       - postgres-product-dev
+      - postgres-course-dev
+      - postgres-enrollment-dev
+      - postgres-payment-dev
+      - postgres-notification-dev
     restart: unless-stopped
 
 volumes:
   postgres-user-dev-data:
     driver: local
-  postgres-product-dev-data:  
+  postgres-product-dev-data:
+    driver: local
+  postgres-course-dev-data:
+    driver: local
+  postgres-enrollment-dev-data:
+    driver: local
+  postgres-payment-dev-data:
+    driver: local
+  postgres-notification-dev-data:
     driver: local
   pgadmin-data:
     driver: local

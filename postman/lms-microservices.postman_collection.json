@@ -1,0 +1,156 @@
+{
+  "info": {
+    "name": "LMS Microservices - Trabajo Final",
+    "description": "Flujo end-to-end: curso -> publicar -> matrícula -> pago -> confirmación -> notificación",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "user_service", "value": "http://localhost:8081" },
+    { "key": "course_service", "value": "http://localhost:8083" },
+    { "key": "enrollment_service", "value": "http://localhost:8084" },
+    { "key": "payment_service", "value": "http://localhost:8085" },
+    { "key": "notification_service", "value": "http://localhost:8086" }
+  ],
+  "item": [
+    {
+      "name": "0. Health checks",
+      "item": [
+        { "name": "user-service health", "request": { "method": "GET", "url": "{{user_service}}/api/users/health" } },
+        { "name": "course-service health", "request": { "method": "GET", "url": "{{course_service}}/api/courses/health" } },
+        { "name": "enrollment-service health", "request": { "method": "GET", "url": "{{enrollment_service}}/api/enrollments/health" } },
+        { "name": "payment-service health", "request": { "method": "GET", "url": "{{payment_service}}/api/payments/health" } },
+        { "name": "notification-service health", "request": { "method": "GET", "url": "{{notification_service}}/api/notifications/health" } }
+      ]
+    },
+    {
+      "name": "1. Usuarios (user-service)",
+      "item": [
+        {
+          "name": "Crear usuario",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{user_service}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Gerson Vera\",\n  \"email\": \"gerson.vera@tecsup.edu.pe\",\n  \"phone\": \"999888777\",\n  \"address\": \"Lima, Perú\"\n}"
+            }
+          }
+        },
+        { "name": "Listar usuarios", "request": { "method": "GET", "url": "{{user_service}}/api/users" } },
+        { "name": "Obtener usuario por id", "request": { "method": "GET", "url": "{{user_service}}/api/users/1" } }
+      ]
+    },
+    {
+      "name": "2. Cursos (course-service)",
+      "item": [
+        {
+          "name": "Crear curso",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{course_service}}/api/courses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Microservicios con Spring Boot y Kafka\",\n  \"description\": \"Trabajo final - migración de monolito a microservicios\"\n}"
+            }
+          }
+        },
+        { "name": "Listar cursos", "request": { "method": "GET", "url": "{{course_service}}/api/courses" } },
+        { "name": "Obtener curso por id", "request": { "method": "GET", "url": "{{course_service}}/api/courses/1" } },
+        {
+          "name": "Publicar curso (emite CoursePublishedEvent)",
+          "request": { "method": "POST", "url": "{{course_service}}/api/courses/4/publish" }
+        }
+      ]
+    },
+    {
+      "name": "3. Matrículas (enrollment-service)",
+      "item": [
+        {
+          "name": "Crear matrícula (valida user y course por REST, emite EnrollmentCreatedEvent)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{enrollment_service}}/api/enrollments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1,\n  \"courseId\": 1\n}"
+            }
+          }
+        },
+        { "name": "Consultar matrícula por id", "request": { "method": "GET", "url": "{{enrollment_service}}/api/enrollments/1" } },
+        {
+          "name": "Matrículas por usuario",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{enrollment_service}}/api/enrollments?userId=1",
+              "host": ["{{enrollment_service}}"],
+              "path": ["api", "enrollments"],
+              "query": [{ "key": "userId", "value": "1" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Pagos (payment-service)",
+      "item": [
+        {
+          "name": "Registrar pago APROBADO (amount > 0)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{payment_service}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"amount\": 350.00\n}"
+            }
+          }
+        },
+        {
+          "name": "Registrar pago RECHAZADO (amount <= 0)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{payment_service}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 2,\n  \"amount\": 0\n}"
+            }
+          }
+        },
+        { "name": "Consultar pago por id", "request": { "method": "GET", "url": "{{payment_service}}/api/payments/1" } },
+        { "name": "Listar pagos", "request": { "method": "GET", "url": "{{payment_service}}/api/payments" } }
+      ]
+    },
+    {
+      "name": "5. Notificaciones (notification-service)",
+      "item": [
+        { "name": "Listar notificaciones", "request": { "method": "GET", "url": "{{notification_service}}/api/notifications" } },
+        {
+          "name": "Notificaciones por usuario",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{notification_service}}/api/notifications?userId=1",
+              "host": ["{{notification_service}}"],
+              "path": ["api", "notifications"],
+              "query": [{ "key": "userId", "value": "1" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Verificación consistencia eventual",
+      "item": [
+        {
+          "name": "Matrícula luego del pago (debe ser CONFIRMED o CANCELLED)",
+          "request": { "method": "GET", "url": "{{enrollment_service}}/api/enrollments/1" }
+        }
+      ]
+    }
+  ]
+}
